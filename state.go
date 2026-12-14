@@ -1169,19 +1169,26 @@ func (m *Memberlist) suspectNode(s *suspect) {
 		return
 	}
 
-	// See if there's a suspicion timer we can confirm. If the info is new
-	// to us we will go ahead and re-gossip it. This allows for multiple
-	// independent confirmations to flow even when a node probes a node
-	// that's already suspect.
+	// See if there's a suspicion timer we can confirm for the same incarnation.
+	// If the info is new to us we will go ahead and re-gossip it. This allows
+	// for multiple independent confirmations to flow even when a node probes a
+	// node that's already suspect. If the suspect message carries a higher
+	// incarnation, supersede the stale timer and re-enter suspicion at the new
+	// incarnation.
 	if timer, ok := m.nodeTimers[s.Node]; ok {
-		if timer.Confirm(s.From) {
-			m.encodeAndBroadcast(s.Node, suspectMsg, s)
+		if s.Incarnation == state.Incarnation {
+			if timer.Confirm(s.From) {
+				m.encodeAndBroadcast(s.Node, suspectMsg, s)
+			}
+			return
 		}
-		return
+		timer.timer.Stop()
+		delete(m.nodeTimers, s.Node)
 	}
 
-	// Ignore non-alive nodes
-	if state.State != StateAlive {
+	// Ignore non-alive nodes unless this suspicion advances the incarnation of
+	// an already-suspected node.
+	if state.State != StateAlive && !(state.State == StateSuspect && s.Incarnation > state.Incarnation) {
 		return
 	}
 
