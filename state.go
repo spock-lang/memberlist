@@ -932,7 +932,7 @@ func (m *Memberlist) refute(me *nodeState, accusedInc uint32) {
 			me.DMin, me.DMax, me.DCur,
 		},
 	}
-	m.encodeAndBroadcast(me.Addr.String(), aliveMsg, a)
+	m.encodeAndBroadcast(me.Name, aliveMsg, a)
 }
 
 // aliveNode is invoked by the network layer when we get a message about a
